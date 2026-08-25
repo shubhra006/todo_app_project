@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Tickets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #eee8d9;
+    --paper-card: #fbf8f0;
+    --ink: #2a271f;
+    --ink-soft: #6f6a5b;
+    --moss: #3f5d46;
+    --moss-dark: #2b4232;
+    --moss-light: #e4ebe3;
+    --brick: #b54836;
+    --line: #d9d0b8;
+    --line-strong: #c7bc9c;
+    --shadow: 0 1px 0 rgba(42,39,31,0.04), 0 6px 16px -8px rgba(42,39,31,0.25);
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(42,39,31,0.06) 1px, transparent 0) 0 0/22px 22px,
+      var(--paper);
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 80px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+
+  .app {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  /* ---------- Header ---------- */
+  .ticket-header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .ticket-header h1 {
+    font-family: 'Special Elite', monospace;
+    font-size: clamp(28px, 6vw, 38px);
+    letter-spacing: 4px;
+    margin: 0;
+    color: var(--ink);
+  }
+
+  .ticket-header h1 span {
+    color: var(--moss);
+  }
+
+  .ticket-header .tagline {
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+
+  /* ---------- Add row ---------- */
+  .add-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .add-row input {
+    flex: 1;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border: 1.5px dashed var(--line-strong);
+    background: var(--paper-card);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease, transform .15s ease;
+  }
+
+  .add-row input::placeholder { color: #a49d87; }
+
+  .add-row input:focus {
+    border-color: var(--moss);
+    border-style: solid;
+    box-shadow: 0 0 0 3px var(--moss-light);
+  }
+
+  .add-row button {
+    font-family: 'Special Elite', monospace;
+    font-size: 13.5px;
+    letter-spacing: 1px;
+    background: var(--moss);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 0 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease, transform .1s ease;
+  }
+
+  .add-row button:hover { background: var(--moss-dark); }
+  .add-row button:active { transform: scale(0.95); }
+
+  .add-row button.shake { animation: shake .35s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* ---------- Filter tabs ---------- */
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--paper-card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 22px;
+  }
+
+  .tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 9px 10px;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+  }
+
+  .tab:hover { color: var(--ink); }
+
+  .tab.active {
+    background: var(--moss);
+    color: #fff;
+  }
+
+  /* ---------- Ticket list ---------- */
+  .ticket-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ticket {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    background: var(--paper-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    animation: ticketIn .32s cubic-bezier(.2,.8,.3,1.1);
+  }
+
+  .ticket.removing {
+    transition: opacity .28s ease, transform .28s ease, max-height .32s ease .05s, margin .32s ease .05s, padding .32s ease .05s;
+    opacity: 0;
+    transform: translateX(36px) scale(0.96);
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding-top: 0; padding-bottom: 0;
+    border-width: 0;
+  }
+
+  @keyframes ticketIn {
+    from { opacity: 0; transform: translateY(-14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* punch zone */
+  .punch-zone {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    flex-shrink: 0;
+  }
+
+  .punch-zone::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; right: 0;
+    width: 0;
+    border-right: 2px dashed var(--line-strong);
+  }
+
+  .punch-zone::before,
+  .punch-zone .notch-bottom {
+    content: "";
+    position: absolute;
+    right: -7px;
+    width: 14px; height: 14px;
+    background: var(--paper);
+    border-radius: 50%;
+    z-index: 2;
+  }
+  .punch-zone::before { top: -7px; }
+  .notch-bottom { bottom: -7px; }
+
+  .punch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--moss);
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+    transition: transform .15s ease, background .2s ease;
+    flex-shrink: 0;
+  }
+
+  .punch:hover { transform: scale(1.08); }
+
+  .punch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 11px;
+    height: 6px;
+    border-left: 2.5px solid #fff;
+    border-bottom: 2.5px solid #fff;
+    transform: translateY(-1.5px) rotate(-45deg) scale(0);
+    transition: transform .18s cubic-bezier(.34,1.6,.6,1);
+  }
+
+  .ticket.completed .punch {
+    background: var(--moss);
+  }
+  .ticket.completed .punch::after {
+    transform: translateY(-1.5px) rotate(-45deg) scale(1);
+  }
+
+  .ticket.punching .punch {
+    animation: punchThud .3s ease;
+  }
+  @keyframes punchThud {
+    0% { transform: scale(1); }
+    40% { transform: scale(0.72); }
+    70% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  /* body */
+  .ticket-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 14px 12px;
+    min-width: 0;
+  }
+
+  .ticket-no {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: #a49d87;
+    letter-spacing: .5px;
+    margin-bottom: 3px;
+  }
+
+  .ticket-text {
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--ink);
+    word-break: break-word;
+    transition: color .25s ease;
+  }
+
+  .ticket.completed .ticket-text {
+    color: #a49d87;
+    text-decoration: line-through;
+    text-decoration-color: var(--brick);
+    text-decoration-thickness: 1.5px;
+  }
+
+  .edit-input {
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: var(--ink);
+    border: none;
+    border-bottom: 1.5px solid var(--moss);
+    background: transparent;
+    padding: 2px 0;
+    width: 100%;
+    outline: none;
+  }
+
+  /* actions */
+  .ticket-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    border: none;
+    background: transparent;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 7px;
+    border-radius: 8px;
+    line-height: 1;
+    transition: background .15s ease, transform .1s ease;
+  }
+
+  .icon-btn:hover { background: var(--moss-light); }
+  .icon-btn:active { transform: scale(0.88); }
+  .icon-btn.delete-btn:hover { background: #f4e0dc; }
+
+  /* stamp */
+  .stamp {
+    position: absolute;
+    top: 50%;
+    right: 18px;
+    transform: translateY(-50%) rotate(-12deg);
+    font-family: 'Special Elite', monospace;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--brick);
+    border: 2px solid var(--brick);
+    border-radius: 6px;
+    padding: 2px 8px;
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+
+  .ticket.completed .stamp {
+    opacity: 0.8;
+  }
+
+  .ticket.punching .stamp {
+    animation: stampIn .35s ease;
+  }
+
+  @keyframes stampIn {
+    0% { opacity: 0; transform: translateY(-50%) rotate(-12deg) scale(2.2); }
+    55% { opacity: 1; transform: translateY(-50%) rotate(-12deg) scale(0.88); }
+    100% { opacity: 0.8; transform: translateY(-50%) rotate(-12deg) scale(1); }
+  }
+
+  @media (max-width: 420px) {
+    .stamp { display: none; }
+  }
+
+  /* ---------- Empty state ---------- */
+  .empty-state {
+    text-align: center;
+    padding: 46px 20px;
+    color: var(--ink-soft);
+    border: 1.5px dashed var(--line-strong);
+    border-radius: var(--radius);
+    display: none;
+  }
+
+  .empty-state.show { display: block; }
+
+  .empty-state .icon {
+    font-size: 28px;
+    display: block;
+    margin-bottom: 10px;
+    opacity: .7;
+  }
+
+  .empty-state p {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  /* ---------- Footer ---------- */
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  #clearCompleted {
+    border: none;
+    background: transparent;
+    color: var(--brick);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    padding: 4px;
+    transition: opacity .15s ease;
+  }
+
+  #clearCompleted:disabled {
+    opacity: .35;
+    cursor: default;
+    text-decoration: none;
+  }
+
+  /* focus visibility for a11y */
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--moss-dark);
+    outline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="ticket-header">
+    <h1>TASK<span>TICKETS</span></h1>
+    <p class="tagline">Issue a ticket. Punch it done. File it away.</p>
+  </header>
+
+  <form class="add-row" id="addForm">
+    <input type="text" id="taskInput" placeholder="Write a new task…" autocomplete="off" maxlength="140" />
+    <button type="submit">Issue Ticket +</button>
+  </form>
+
+  <div class="filter-tabs" role="tablist">
+    <button class="tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+    <button class="tab" data-filter="active" role="tab" aria-selected="false">Active</button>
+    <button class="tab" data-filter="completed" role="tab" aria-selected="false">Completed</button>
+  </div>
+
+  <ul class="ticket-list" id="list"></ul>
+
+  <div class="empty-state" id="emptyState">
+    <span class="icon">🎫</span>
+    <p id="emptyText">No tickets yet — issue your first task above.</p>
+  </div>
+
+  <div class="stats-bar">
+    <span id="remainingCount">0 tickets open</span>
+    <button id="clearCompleted">Clear completed</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'taskTickets_v1';
+  const form = document.getElementById('addForm');
+  const input = document.getElementById('taskInput');
+  const list = document.getElementById('list');
+  const emptyState = document.getElementById('emptyState');
+  const emptyText = document.getElementById('emptyText');
+  const remainingCount = document.getElementById('remainingCount');
+  const clearBtn = document.getElementById('clearCompleted');
+  const tabs = document.querySelectorAll('.tab');
+
+  let tasks = loadTasks();
+  let filter = 'all';
+  let ticketCounter = loadCounter();
+
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }
+
+  function loadCounter() {
+    const stored = localStorage.getItem(STORAGE_KEY + '_counter');
+    if (stored) return parseInt(stored, 10);
+    return tasks.length ? tasks.length : 0;
+  }
+
+  function saveCounter() {
+    localStorage.setItem(STORAGE_KEY + '_counter', String(ticketCounter));
+  }
+
+  function uid() {
+    return 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function pad(n) {
+    return String(n).padStart(3, '0');
+  }
+
+  function render() {
+    list.innerHTML = '';
+
+    const visible = tasks.filter(t => {
+      if (filter === 'active') return !t.completed;
+      if (filter === 'completed') return t.completed;
+      return true;
+    });
+
+    if (visible.length === 0) {
+      emptyState.classList.add('show');
+      if (tasks.length === 0) {
+        emptyText.textContent = 'No tickets yet — issue your first task above.';
+      } else if (filter === 'active') {
+        emptyText.textContent = 'Nothing active — every ticket is punched.';
+      } else {
+        emptyText.textContent = 'No completed tickets to file yet.';
+      }
+    } else {
+      emptyState.classList.remove('show');
+    }
+
+    visible.forEach(task => {
+      list.appendChild(buildTicket(task));
+    });
+
+    const remaining = tasks.filter(t => !t.completed).length;
+    remainingCount.textContent = remaining + (remaining === 1 ? ' ticket open' : ' tickets open');
+
+    const hasCompleted = tasks.some(t => t.completed);
+    clearBtn.disabled = !hasCompleted;
+  }
+
+  function buildTicket(task) {
+    const li = document.createElement('li');
+    li.className = 'ticket' + (task.completed ? ' completed' : '');
+    li.dataset.id = task.id;
+
+    li.innerHTML = `
+      <div class="punch-zone">
+        <button class="punch" aria-label="Toggle complete" aria-pressed="${task.completed}"></button>
+        <div class="notch-bottom"></div>
+      </div>
+      <div class="ticket-body">
+        <div class="ticket-no">№ ${pad(task.no)}</div>
+        <span class="ticket-text">${escapeHtml(task.text)}</span>
+        <input class="edit-input" type="text" value="${escapeHtml(task.text)}" hidden maxlength="140" />
+      </div>
+      <div class="ticket-actions">
+        <button class="icon-btn edit-btn" aria-label="Edit task">✏️</button>
+        <button class="icon-btn delete-btn" aria-label="Delete task">🗑️</button>
+      </div>
+      <div class="stamp">DONE</div>
+    `;
+
+    const punch = li.querySelector('.punch');
+    const editBtn = li.querySelector('.edit-btn');
+    const deleteBtn = li.querySelector('.delete-btn');
+    const textEl = li.querySelector('.ticket-text');
+    const editInput = li.querySelector('.edit-input');
+
+    punch.addEventListener('click', () => toggleTask(task.id, li));
+    deleteBtn.addEventListener('click', () => deleteTask(task.id, li));
+    editBtn.addEventListener('click', () => enterEditMode(textEl, editInput, editBtn));
+
+    editInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveEdit(task.id, textEl, editInput, editBtn); }
+      if (e.key === 'Escape') { exitEditMode(textEl, editInput); }
+    });
+    editInput.addEventListener('blur', () => saveEdit(task.id, textEl, editInput, editBtn));
+
+    return li;
+  }
+
+  function enterEditMode(textEl, editInput, editBtn) {
+    textEl.hidden = true;
+    editInput.hidden = false;
+    editInput.focus();
+    editInput.setSelectionRange(editInput.value.length, editInput.value.length);
+  }
+
+  function exitEditMode(textEl, editInput) {
+    editInput.hidden = true;
+    textEl.hidden = false;
+  }
+
+  function saveEdit(id, textEl, editInput, editBtn) {
+    if (editInput.hidden) return;
+    const newText = editInput.value.trim();
+    if (newText) {
+      const task = tasks.find(t => t.id === id);
+      if (task && task.text !== newText) {
+        task.text = newText;
+        saveTasks();
+      }
+      textEl.textContent = newText;
+      editInput.value = newText;
+    } else {
+      editInput.value = textEl.textContent;
+    }
+    exitEditMode(textEl, editInput);
+  }
+
+  function toggleTask(id, li) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    task.completed = !task.completed;
+    saveTasks();
+
+    li.classList.toggle('completed', task.completed);
+    li.querySelector('.punch').setAttribute('aria-pressed', task.completed);
+    li.classList.add('punching');
+    setTimeout(() => li.classList.remove('punching'), 360);
+
+    // if the current filter would now hide this ticket, re-render after a beat
+    if (filter !== 'all') {
+      setTimeout(render, 260);
+    } else {
+      updateStatsOnly();
+    }
+  }
+
+  function updateStatsOnly() {
+    const remaining = tasks.filter(t => !t.completed).length;
+    remainingCount.textContent = remaining + (remaining === 1 ? ' ticket open' : ' tickets open');
+    clearBtn.disabled = !tasks.some(t => t.completed);
+  }
+
+  function deleteTask(id, li) {
+    li.style.maxHeight = li.scrollHeight + 'px';
+    li.style.overflow = 'hidden';
+    // force reflow so the transition picks up the starting max-height
+    void li.offsetHeight;
+    li.classList.add('removing');
+
+    li.addEventListener('transitionend', function handler(e) {
+      if (e.propertyName === 'max-height' || e.propertyName === 'opacity') {
+        li.removeEventListener('transitionend', handler);
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+        render();
+      }
+    });
+
+    // fallback in case transitionend doesn't fire
+    setTimeout(() => {
+      if (document.body.contains(li)) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+        render();
+      }
+    }, 500);
+  }
+
+  function addTask(text) {
+    ticketCounter += 1;
+    saveCounter();
+    tasks.push({ id: uid(), text: text, completed: false, no: ticketCounter });
+    saveTasks();
+    render();
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const value = input.value.trim();
+    if (!value) {
+      const btn = form.querySelector('button');
+      btn.classList.remove('shake');
+      void btn.offsetWidth;
+      btn.classList.add('shake');
+      input.focus();
+      return;
+    }
+    addTask(value);
+    input.value = '';
+    input.focus();
+  });
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      filter = tab.dataset.filter;
+      render();
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    const completedLis = Array.from(list.querySelectorAll('.ticket.completed'));
+    if (completedLis.length === 0) return;
+    tasks = tasks.filter(t => !t.completed);
+    saveTasks();
+    render();
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
